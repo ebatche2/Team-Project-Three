@@ -183,7 +183,7 @@ public class ControllerRole2Home {
 		String desc = ViewRole2Home.text_Description.getText().trim();
 
 		// WHY: only empty input is refused here.  Each suggested word is checked by
-		// SearchTermValidator inside AIAssistant.  Checking the whole title was bug B21.
+		// SearchTermValidator inside AIAssistant.  Checking the whole title was bug B25.
 		if (title.isEmpty() && desc.isEmpty()) {
 			showAlert("Invalid Lesson Input", "The lesson has no title or description to use.");
 			return;
