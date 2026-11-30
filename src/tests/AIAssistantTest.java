@@ -21,11 +21,11 @@ import ai.AIAssistant;
  *
  * <p> Copyright: Lessons Learned Team © 2026 </p>
  *
- * @author Ronald Yalung
- *
  * @author Rohan Arora
  *
- * @version 1.00	2026-11-26 TP3
+ * @author Ronald Yalung
+ *
+ * @version 1.00	2026-11-29 TP3
  */
 class AIAssistantTest {
 
@@ -42,7 +42,7 @@ class AIAssistantTest {
 	}
 
 	/*****
-	 * <p> Test: I2 (regression for bug B21) - suggestSearchTerms </p>
+	 * <p> Test: I2 (regression for bug B25) - suggestSearchTerms </p>
 	 *
 	 * <p> Input: title "Fix: login bug after the merge".  Expected: terms are still suggested,
 	 * because each word is checked on its own, not the whole title with its ":". </p>

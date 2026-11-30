@@ -21,9 +21,11 @@ import entityClasses.TimeEffortMerger;
  *
  * <p> Copyright: Lessons Learned Team © 2026 </p>
  *
+ * @author Rohan Arora
+ *
  * @author Elijah Batchelor
  *
- * @version 1.00	2026-11-26 TP3
+ * @version 1.00	2026-11-29 TP3
  */
 class TimeEffortMergerTest {
 

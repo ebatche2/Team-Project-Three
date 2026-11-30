@@ -29,11 +29,11 @@ import limits.AIRequestLimiter;
  *
  * <p> Copyright: Lessons Learned Team © 2026 </p>
  *
- * @author Rohan Arora
+ * @author Elijah Batchelor
  *
  * @author Ronald Yalung
  *
- * @version 1.00	2026-11-26 TP3
+ * @version 1.00	2026-11-29 TP3
  */
 public class AIAssistant {
 
@@ -79,7 +79,7 @@ public class AIAssistant {
 			if (terms.size() >= MAX_TERMS) break;
 			if (word.length() < MIN_WORD_LENGTH || STOP_WORDS.contains(word)) continue;
 			// WHY: each word is checked on its own, not the whole title.  Checking the whole
-			// title as one term was backlog bug B21: titles with ":" or over 40 characters
+			// title as one term was backlog bug B25: titles with ":" or over 40 characters
 			// were refused even though their words are fine.
 			if (SearchTermValidator.checkTerm(word).isEmpty()) terms.add(word);
 		}

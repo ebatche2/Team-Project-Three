@@ -28,7 +28,9 @@ import entityClasses.LessonsLearned.Experience;
  *
  * @author Elijah Batchelor
  *
- * @version 1.00	2026-11-26 TP3
+ * @author Ronald Yalung
+ *
+ * @version 1.00	2026-11-29 TP3
  */
 public class TimeEffortMerger {
 
