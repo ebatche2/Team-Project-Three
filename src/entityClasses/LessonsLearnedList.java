@@ -820,6 +820,36 @@ public class LessonsLearnedList {
 
 
 	/*****
+	 * <p> Method: String curatorUpdateDescription(int id, String description, String curator) </p>
+	 *
+	 * <p> Description: Update (CU-4, TP3).  Saves a new description from the curator, used by
+	 * Apply Refine on the curator page.  Only the description rules are checked.  WHY: lessons
+	 * added from the Role1 page before TP2 have no category, so the full curatorUpdate check
+	 * would refuse every one of them even though only the description is changing.  Locks
+	 * don't stop the curator, the owner stays the same, and the curator's userName is saved in
+	 * lastEditedBy. </p>
+	 *
+	 * <p> Tested by: MT-8 in Manual Tests.pdf. </p>
+	 *
+	 * @param id is the id of the lesson
+	 *
+	 * @param description is the new description
+	 *
+	 * @param curator is the userName of the curator
+	 *
+	 * @return "" if the description was saved, else an error message
+	 */
+	public String curatorUpdateDescription(int id, String description, String curator) {
+		String error = LessonsLearned.checkDescription(description);
+		if (error.length() > 0) return error;
+		if (read(id) == null) return notFoundMessage(id);
+		error = writeColumn(id, "description", description.trim());
+		if (error.length() > 0) return error;
+		return writeColumn(id, "lastEditedBy", curator == null ? "" : curator);
+	}
+
+
+	/*****
 	 * <p> Method: String curatorDelete(int id) </p>
 	 *
 	 * <p> Description: Delete (C-1: "They may delete the lessons learned I have added").

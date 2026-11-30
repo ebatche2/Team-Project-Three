@@ -1,8 +1,14 @@
 package guiRole2;
 
+import java.sql.SQLException;
 import java.util.*;
+import ai.AIAssistant;
 import database.Database;
+import entityClasses.LessonsLearned;
+import entityClasses.LessonsLearned.Experience;
+import entityClasses.LessonsLearnedList;
 import entityClasses.SearchTermValidator;
+import entityClasses.TimeEffortMerger;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import limits.AIRequestLimiter;
@@ -48,8 +54,20 @@ public class ControllerRole2Home {
 	/** A variable to allow the code to access the database **/
 	private static Database theDatabase = applicationMain.FoundationsMain.database;
 
-	/** Rate-limits curator AI requests per hour (TP3 Aspect 2). */
-	private static final AIRequestLimiter aiLimiter = new AIRequestLimiter();
+	/** Rate-limits AI requests per hour (ST-1, Aspect #2).  WHY: this is the limiter shared
+	 *  with the contributor page, not a new one, so a user can't get 20 requests on each page. */
+	private static final AIRequestLimiter aiLimiter = AIAssistant.LIMITER;
+
+	/** Prefix of the AI search terms shown in the output box.  Save Terms reads the terms back
+	 *  after it, so the two must match. */
+	private static final String TERMS_PREFIX = "Suggested Search Terms: ";
+
+	/** The last refined description from AI Refine, waiting for Apply Refinement (CU-4). */
+	private static String pendingRefinement = "";
+
+	/** Lesson data that the TP2 Database class doesn't have (notes, terms, statistics).
+	 *  Made the first time it is needed, after the database is connected. */
+	private static LessonsLearnedList lessonList = null;
 	
 	/** The id of the lesson selected in the combo box, or -1 when no lesson is selected **/
 	private static int selectedLessonId = -1;
@@ -118,6 +136,10 @@ public class ControllerRole2Home {
 		ViewRole2Home.checkbox_TimeEffortVisible.setDisable(false);
 		ViewRole2Home.button_AISearchTerms.setDisable(false);
 		ViewRole2Home.button_AIRefineLesson.setDisable(false);
+		pendingRefinement = "";
+		ViewRole2Home.button_ApplyRefinement.setDisable(true);
+		LessonsLearned lesson = lessons() == null ? null : lessons().read(selectedLessonId);
+		ViewRole2Home.text_CuratorNotes.setText(lesson == null ? "" : lesson.getCuratorNotes());
 		updateAIStatusLabel();
 	}
 	
@@ -145,8 +167,14 @@ public class ControllerRole2Home {
 		selectLesson();
 	}
 
-	/**
-	 * Generates validated, rate-limited AI search terms for the selected lesson (Ronald's Epic).
+	/**********
+	 * <p> Method: performGenerateAISearchTerms() </p>
+	 *
+	 * <p> Description: CU-3.  Checks the AI limit, then asks AIAssistant for up to 10 search
+	 * terms and shows them in the output box, where the curator can edit them before Save
+	 * Terms. </p>
+	 *
+	 * <p> Tested by: AIAssistantTest I1 to I4, AIRequestLimiterTest A1 to A11, MT-5 and MT-7. </p>
 	 */
 	protected static void performGenerateAISearchTerms() {
 		if (selectedLessonId < 0) return;
@@ -154,12 +182,14 @@ public class ControllerRole2Home {
 		String title = ViewRole2Home.text_Title.getText().trim();
 		String desc = ViewRole2Home.text_Description.getText().trim();
 
-		String validationError = SearchTermValidator.checkTerm(title);
-		if (!validationError.isEmpty()) {
-			showAlert("Invalid Lesson Input", validationError);
+		// WHY: only empty input is refused here.  Each suggested word is checked by
+		// SearchTermValidator inside AIAssistant.  Checking the whole title was bug B21.
+		if (title.isEmpty() && desc.isEmpty()) {
+			showAlert("Invalid Lesson Input", "The lesson has no title or description to use.");
 			return;
 		}
 
+		// WHY: the limit is checked before calling the AI, so a refused request costs nothing.
 		String limitMsg = aiLimiter.tryRequest(userName, System.currentTimeMillis());
 		if (!limitMsg.isEmpty()) {
 			showAlert("AI Request Limit Reached", limitMsg);
@@ -167,17 +197,40 @@ public class ControllerRole2Home {
 			return;
 		}
 
-		Set<String> keywords = new LinkedHashSet<String>();
-		for (String word : (title + " " + desc).toLowerCase().split("[^a-z0-9]+")) {
-			if (word.length() >= 4) keywords.add(word);
-			if (keywords.size() >= 10) break;
-		}
-		ViewRole2Home.text_AIOutput.setText("Suggested Search Terms: " + String.join(", ", keywords));
+		List<String> terms = AIAssistant.suggestSearchTerms(title, desc);
+		ViewRole2Home.text_AIOutput.setText(TERMS_PREFIX + String.join(", ", terms));
 		updateAIStatusLabel();
 	}
 
-	/**
-	 * Generates validated, rate-limited AI refinement suggestions for the selected lesson (Hung's Epic).
+	/**********
+	 * <p> Method: performSaveSearchTerms() </p>
+	 *
+	 * <p> Description: CU-3.  Saves the terms in the output box after the curator edited
+	 * them.  The whole list is checked by SearchTermValidator.checkTermList first, so a bad
+	 * term is never saved. </p>
+	 *
+	 * <p> Tested by: SearchTermValidatorTestingAutomation, MT-5 and MT-6. </p>
+	 */
+	protected static void performSaveSearchTerms() {
+		if (selectedLessonId < 0 || lessons() == null) return;
+		String text = ViewRole2Home.text_AIOutput.getText().trim();
+		if (text.startsWith(TERMS_PREFIX)) text = text.substring(TERMS_PREFIX.length());
+		List<String> terms = new ArrayList<String>();
+		for (String s : text.split(",")) if (!s.trim().isEmpty()) terms.add(s.trim());
+
+		String error = SearchTermValidator.checkTermList(terms);
+		if (error.isEmpty()) error = lessons().setSearchTerms(selectedLessonId, terms);
+		if (!error.isEmpty()) showAlert("Search Terms Not Saved", error);
+		else showAlert("Search Terms Saved", terms.size() + " search terms were saved.");
+	}
+
+	/**********
+	 * <p> Method: performAIRefineLesson() </p>
+	 *
+	 * <p> Description: CU-4.  Checks the AI limit, then shows AIAssistant's cleaner version of
+	 * the description.  Nothing is changed until the curator clicks Apply Refinement. </p>
+	 *
+	 * <p> Tested by: AIAssistantTest I5 and I6, MT-8. </p>
 	 */
 	protected static void performAIRefineLesson() {
 		if (selectedLessonId < 0) return;
@@ -197,10 +250,100 @@ public class ControllerRole2Home {
 			return;
 		}
 
-		String refined = "Refined Lesson Summary:\nTitle: " + title
-				+ "\nKey Takeaway: " + desc.replaceAll("\\s+", " ").trim();
-		ViewRole2Home.text_AIOutput.setText(refined);
+		pendingRefinement = AIAssistant.refineLesson(desc);
+		ViewRole2Home.text_AIOutput.setText("Refined Description:\n" + pendingRefinement);
+		ViewRole2Home.button_ApplyRefinement.setDisable(false);
 		updateAIStatusLabel();
+	}
+
+	/**********
+	 * <p> Method: performApplyRefinement() </p>
+	 *
+	 * <p> Description: CU-4.  Saves the refined description from the last AI Refine through
+	 * LessonsLearnedList.curatorUpdateDescription, so it must pass the same description rules
+	 * as a new lesson and the contributor stays the owner. </p>
+	 *
+	 * <p> Tested by: AIAssistantTest I5 and I6 (the refined text), MT-8. </p>
+	 */
+	protected static void performApplyRefinement() {
+		if (selectedLessonId < 0 || pendingRefinement.isEmpty() || lessons() == null) return;
+		String error = lessons().curatorUpdateDescription(selectedLessonId, pendingRefinement,
+				ViewRole2Home.theUser.getUserName());
+		if (!error.isEmpty()) { showAlert("Refinement Not Applied", error); return; }
+		pendingRefinement = "";
+		selectLesson();				// reload so the page shows what is in the database
+		showAlert("Refinement Applied", "The refined description was saved.");
+	}
+
+	/**********
+	 * <p> Method: performSaveNotes() </p>
+	 *
+	 * <p> Description: CU-7.  Saves the curator notes.  Contributors never see them, because
+	 * the contributor page never reads the curatorNotes column. </p>
+	 *
+	 * <p> Tested by: LessonsLearnedTestingAutomation (setCuratorNotes), MT-4. </p>
+	 */
+	protected static void performSaveNotes() {
+		if (selectedLessonId < 0 || lessons() == null) return;
+		String error = lessons().setCuratorNotes(selectedLessonId,
+				ViewRole2Home.text_CuratorNotes.getText());
+		if (!error.isEmpty()) showAlert("Notes Not Saved", error);
+		else showAlert("Notes Saved", "Your curator notes were saved.");
+	}
+
+	/**********
+	 * <p> Method: performMergeTimeEffort() </p>
+	 *
+	 * <p> Description: CU-5.  Reads the lesson ids typed in the merge box (for example
+	 * "1, 2"), merges their experience entries with TimeEffortMerger, shows the summary, and
+	 * saves it with the first lesson.  The visibility is copied from the Show Time &amp;
+	 * Effort check box of that lesson, so CU-6 still decides who sees it. </p>
+	 *
+	 * <p> Tested by: TimeEffortMergerTest M1 to M10, MT-9. </p>
+	 */
+	protected static void performMergeTimeEffort() {
+		if (lessons() == null) return;
+		List<Integer> ids = new ArrayList<Integer>();
+		for (String s : ViewRole2Home.text_MergeIds.getText().split("[,\\s]+")) {
+			if (s.isEmpty()) continue;
+			try {
+				int id = Integer.parseInt(s);
+				// WHY: an id that doesn't exist is reported now, instead of being merged as
+				// a lesson with no data, which would make the count wrong.
+				if (lessons().read(id) == null) {
+					showAlert("Merge Not Done", LessonsLearnedList.notFoundMessage(id));
+					return;
+				}
+				if (!ids.contains(id)) ids.add(id);
+			} catch (NumberFormatException e) {
+				showAlert("Merge Not Done", "Lesson ids must be numbers, like 1, 2. Entered: " + s);
+				return;
+			}
+		}
+		List<Experience> all = new ArrayList<Experience>();
+		for (int id : ids) all.addAll(lessons().readExperiences(id));
+
+		String summary = new TimeEffortMerger().merge(ids.size(), all);
+		ViewRole2Home.text_AIOutput.setText(summary);
+		if (summary.startsWith("Error:")) return;
+		lessons().setCuratorStatistics(ids.get(0), summary, theDatabase.isTimeEffortVisible(ids.get(0)));
+	}
+
+	/**********
+	 * <p> Method: lessons() </p>
+	 *
+	 * <p> Description: Returns the shared LessonsLearnedList, making it the first time. </p>
+	 *
+	 * @return the list, or null if the database could not be used
+	 */
+	private static LessonsLearnedList lessons() {
+		// WHY: made on first use and not when the class loads, because the database is only
+		// connected after FoundationsMain starts.
+		if (lessonList == null) {
+			try { lessonList = new LessonsLearnedList(theDatabase); }
+			catch (SQLException e) { showAlert("Database Error", e.getMessage()); }
+		}
+		return lessonList;
 	}
 
 	private static void updateAIStatusLabel() {

@@ -85,6 +85,10 @@ public class ViewRole1Home {
 	protected static Button button_AddLesson = new Button("Add New Lesson");
 	/** Button to save changes to current lesson **/
 	protected static Button button_SaveLesson = new Button("Save Changes");
+	/** Button for AI writing tips (CO-1) **/
+	protected static Button button_AIWritingHelp = new Button("AI Writing Help");
+	/** Button to find similar lessons of my own (CO-2) **/
+	protected static Button button_FindExamples = new Button("Find Examples");
 	/** Button to delete the current lesson **/
 	protected static Button button_DeleteLesson = new Button("Delete Lesson");
 	
@@ -262,6 +266,12 @@ public class ViewRole1Home {
 		setupButtonUI(button_DeleteLesson, "Dialog", 16, 150, Pos.CENTER, 460, 292);
 		button_DeleteLesson.setOnAction((_) -> {ControllerRole1Home.performDeleteLesson(); });
 		
+		// TP3: AI tools go in the empty space to the right of the description (CO-1, CO-2)
+		setupButtonUI(button_AIWritingHelp, "Dialog", 14, 160, Pos.CENTER, 620, 225);
+		button_AIWritingHelp.setOnAction((_) -> {ControllerRole1Home.performAIWritingHelp(); });
+		setupButtonUI(button_FindExamples, "Dialog", 14, 160, Pos.CENTER, 620, 292);
+		button_FindExamples.setOnAction((_) -> {ControllerRole1Home.performFindExamples(); });
+
 		// GUI Area 2b
 		setupLabelUI(label_WhatWasDone, "Arial", 16, 120, Pos.BASELINE_LEFT, 20, 355);
 		setupTextUI(text_WhatWasDone, "Arial", 16, 240, Pos.BASELINE_LEFT, 150, 350, true);
@@ -297,6 +307,7 @@ public class ViewRole1Home {
     			label_SelectLesson, combobox_SelectLesson, label_Title, text_Title, label_TitleLocked,
     			label_Description, text_Description, label_DescriptionLocked, button_AddLesson,
     			button_SaveLesson, button_DeleteLesson, line_Separator2,
+    			button_AIWritingHelp, button_FindExamples,
     			label_WhatWasDone, text_WhatWasDone, label_HowItWasDone, text_HowItWasDone,
     			label_TimeTaken, text_TimeTaken, label_TeamEffort, text_TeamEffort,
     			button_AddExperience, list_Experience,

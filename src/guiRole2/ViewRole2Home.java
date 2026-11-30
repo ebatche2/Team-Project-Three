@@ -94,6 +94,18 @@ public class ViewRole2Home {
 	protected static Label label_AIStatus = new Label("");
 	/** Output area for AI search terms and refined lesson suggestions **/
 	protected static TextArea text_AIOutput = new TextArea();
+	/** Button to save the (edited) search terms in the output area (CU-3) **/
+	protected static Button button_SaveTerms = new Button("Save Terms");
+	/** Button to save the refined description from AI Refine (CU-4) **/
+	protected static Button button_ApplyRefinement = new Button("Apply Refine");
+	/** Curator-only notes about the selected lesson (CU-7) **/
+	protected static TextArea text_CuratorNotes = new TextArea();
+	/** Button to save the curator notes (CU-7) **/
+	protected static Button button_SaveNotes = new Button("Save Notes");
+	/** The lesson ids to merge, like "1, 2" (CU-5) **/
+	protected static TextField text_MergeIds = new TextField();
+	/** Button to merge time and effort data (CU-5) **/
+	protected static Button button_Merge = new Button("Merge Time & Effort");
 	
 	/** This is a separator and it is used to partition the GUI for various tasks **/
 	protected static Line line_Separator4 = new Line(20, 525, width-20,525);
@@ -264,13 +276,39 @@ public class ViewRole2Home {
 
 		text_AIOutput.setFont(Font.font("Arial", 14));
 		text_AIOutput.setWrapText(true);
-		text_AIOutput.setEditable(false);
+		// Editable so the curator can remove or change AI search terms before Save Terms (CU-3)
+		text_AIOutput.setEditable(true);
 		text_AIOutput.setPromptText("AI search terms or refined lesson suggestions will appear here...");
 		text_AIOutput.setPrefSize(650, 100);
 		text_AIOutput.setLayoutX(130);
 		text_AIOutput.setLayoutY(412);
 		
 		
+		// TP3: Save Terms and Apply Refine sit to the left of the output box they use
+		setupButtonUI(button_SaveTerms, "Dialog", 12, 105, Pos.CENTER, 20, 412);
+		button_SaveTerms.setOnAction((_) -> {ControllerRole2Home.performSaveSearchTerms(); });
+		setupButtonUI(button_ApplyRefinement, "Dialog", 12, 105, Pos.CENTER, 20, 452);
+		button_ApplyRefinement.setDisable(true);
+		button_ApplyRefinement.setOnAction((_) -> {ControllerRole2Home.performApplyRefinement(); });
+
+		// TP3: curator notes go in the empty space to the right of the description (CU-7)
+		text_CuratorNotes.setFont(Font.font("Arial", 12));
+		text_CuratorNotes.setWrapText(true);
+		text_CuratorNotes.setPromptText("Curator notes (contributors never see these)");
+		text_CuratorNotes.setPrefSize(160, 95);
+		text_CuratorNotes.setLayoutX(620);
+		text_CuratorNotes.setLayoutY(147);
+		setupButtonUI(button_SaveNotes, "Dialog", 12, 160, Pos.CENTER, 620, 252);
+
+		button_SaveNotes.setOnAction((_) -> {ControllerRole2Home.performSaveNotes(); });
+
+		// TP3: merge box next to the Show Time & Effort check box, since both are about CU-5/CU-6
+		setupTextUI(text_MergeIds, "Arial", 13, 130, Pos.BASELINE_LEFT, 460, 331, true);
+		text_MergeIds.setMaxWidth(130);
+		text_MergeIds.setPromptText("Lesson ids: 1, 2");
+		setupButtonUI(button_Merge, "Dialog", 12, 170, Pos.CENTER, 600, 331);
+		button_Merge.setOnAction((_) -> {ControllerRole2Home.performMergeTimeEffort(); });
+
 		// GUI Area 3
         setupButtonUI(button_Logout, "Dialog", 18, 250, Pos.CENTER, 20, 540);
         button_Logout.setOnAction((_) -> {ControllerRole2Home.performLogout(); });
@@ -287,7 +325,8 @@ public class ViewRole2Home {
     			label_Description, text_Description,
     			checkbox_LockLesson, checkbox_LockTitle, checkbox_LockDescription,
 				checkbox_TimeEffortVisible, button_AISearchTerms, button_AIRefineLesson,
-				label_AIStatus, text_AIOutput,
+				label_AIStatus, text_AIOutput, button_SaveTerms, button_ApplyRefinement,
+				text_CuratorNotes, button_SaveNotes, text_MergeIds, button_Merge,
     	        line_Separator4, button_Logout, button_Quit);
 	}
 	

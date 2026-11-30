@@ -1,8 +1,12 @@
 package guiRole1;
 
+import java.sql.SQLException;
 import java.util.List;
+import ai.AIAssistant;
 import authorization.LessonAuthorization;
 import database.Database;
+import entityClasses.LessonsLearned;
+import entityClasses.LessonsLearnedList;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 
@@ -38,6 +42,10 @@ public class ControllerRole1Home {
 	private static Database theDatabase = applicationMain.FoundationsMain.database;
 	/** Stores the current Lesson ID **/
 	private static int selectedLessonID = -1;
+
+	/** Lesson data the TP2 Database class doesn't have (the curator summary).  Made on first
+	 *  use, after the database is connected. */
+	private static LessonsLearnedList lessonList = null;
 
 	/*-*******************************************************************************************
 
@@ -122,6 +130,16 @@ public class ControllerRole1Home {
 		
 		ViewRole1Home.list_Experience.getItems().setAll(
 				theDatabase.getExperienceList(selectedLessonID, userName));
+
+		// ST-3 / CU-6: the curator's merged time and effort summary is added to the top of the
+		// experience list only when the curator made it visible.  WHY: the visibility is
+		// checked here, where the data is read, so no other screen can show it by mistake.
+		if (theDatabase.isTimeEffortVisible(selectedLessonID) && lessons() != null) {
+			LessonsLearned lesson = lessons().read(selectedLessonID);
+			if (lesson != null && !lesson.getCuratorStatistics().isEmpty())
+				ViewRole1Home.list_Experience.getItems().add(0, "Curator summary: "
+						+ lesson.getCuratorStatistics().replace("\n", " | "));
+		}
 	}
 	
 	
@@ -282,6 +300,57 @@ public class ControllerRole1Home {
  
 	 */
 	
+	/**********
+	 * <p> Method: performAIWritingHelp() </p>
+	 *
+	 * <p> Description: CO-1.  Checks the shared AI limit, then shows AIAssistant's writing
+	 * tips for the title and description that are on the screen right now, so it also works
+	 * before a new lesson is saved.  Nothing is changed; the contributor decides what to use. </p>
+	 *
+	 * <p> Tested by: AIAssistantTest I7 and I8, MT-10. </p>
+	 */
+	protected static void performAIWritingHelp() {
+		String limitMsg = AIAssistant.LIMITER.tryRequest(
+				ViewRole1Home.theUser.getUserName(), System.currentTimeMillis());
+		if (!limitMsg.isEmpty()) { showMessage("AI Request Limit Reached", limitMsg); return; }
+		List<String> tips = AIAssistant.writingTips(ViewRole1Home.text_Title.getText(),
+				ViewRole1Home.text_Description.getText());
+		showMessage("AI Writing Help", "- " + String.join("\n- ", tips));
+	}
+
+	/**********
+	 * <p> Method: performFindExamples() </p>
+	 *
+	 * <p> Description: CO-2.  Checks the shared AI limit, then finds the contributor's own
+	 * lessons that share words with the title on the screen.  WHY: it passes
+	 * theDatabase.getLessonList(userName), which only has this contributor's lessons, so
+	 * other contributors' lessons can never be shown (Aspect #3). </p>
+	 *
+	 * <p> Tested by: AIAssistantTest I9 and I10, MT-10. </p>
+	 */
+	protected static void performFindExamples() {
+		String userName = ViewRole1Home.theUser.getUserName();
+		String limitMsg = AIAssistant.LIMITER.tryRequest(userName, System.currentTimeMillis());
+		if (!limitMsg.isEmpty()) { showMessage("AI Request Limit Reached", limitMsg); return; }
+		List<String> found = AIAssistant.findExamples(ViewRole1Home.text_Title.getText(),
+				theDatabase.getLessonList(userName));
+		showMessage("AI Find Examples", found.isEmpty() ? "No similar lessons found."
+				: String.join("\n", found));
+	}
+
+	/**********
+	 * Private local method that returns the shared LessonsLearnedList, made the first time
+	 *
+	 * @return the list, or null if the database could not be used
+	 **/
+	private static LessonsLearnedList lessons() {
+		if (lessonList == null) {
+			try { lessonList = new LessonsLearnedList(theDatabase); }
+			catch (SQLException e) { showMessage("Database Error", e.getMessage()); }
+		}
+		return lessonList;
+	}
+
 	/**********
 	 * Private local method to select the combo box entry for a given lesson id
 	 * 
